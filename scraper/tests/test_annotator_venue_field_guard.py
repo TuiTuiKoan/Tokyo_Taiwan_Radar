@@ -10,6 +10,7 @@ import pytest
 
 from annotator import (
     MAX_VENUE_FIELD_CHARS,
+    MAX_VENUE_FIELD_CHARS_EN,
     _build_sub_localized_location,
     _cap_venue_field,
     _extract_venue_from_raw,
@@ -109,3 +110,14 @@ def test_sub_event_overlong_location_falls_back_to_parent():
     sub = {"location_name": "A", "location_name_en": "Programme text " * 20}
     result = _build_sub_localized_location(sub, parent_location_name="A", localized_location_data=parent)
     assert result["location_name_en"] == "Taiwan Cultural Center"
+
+
+def test_sub_event_keeps_a_long_but_real_english_address():
+    address = (
+        "1-1-43 Abenosuji, Abeno Ward, Osaka City, Osaka, "
+        "7th Floor Wing Building, Abeno Harukas Kintetsu Main Store"
+    )
+    assert MAX_VENUE_FIELD_CHARS < len(address) <= MAX_VENUE_FIELD_CHARS_EN
+    sub = {"location_name": "B", "location_address_en": address}
+    result = _build_sub_localized_location(sub, parent_location_name="A", localized_location_data={})
+    assert result["location_address_en"] == address
