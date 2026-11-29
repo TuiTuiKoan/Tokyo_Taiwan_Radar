@@ -437,7 +437,7 @@ def _build_sub_localized_location(
         s = val if isinstance(val, str) and val.strip() else None
         if s:
             s = s.lstrip("：；:; \u3000")
-        return s or None
+        return _cap_venue_field(s) or None
 
     def _plain(val: Any) -> str | None:
         return val if isinstance(val, str) and val.strip() else None
@@ -789,6 +789,37 @@ def _extract_prefecture(address: str | None) -> str | None:
 # A label inside parentheses is a side note about a secondary room, not the
 # event venue — e.g. "18:30 交流会（会場：…地下1階カフェテリア）" (407a033b).
 _VENUE_LABEL_RE = re.compile(r'(?<![（(])(?:会場|場所)[：:]\s*(.+)')
+
+# A venue or address longer than this is a captured paragraph, not a place:
+# google_news_rss rows held up to 3,345 chars of programme text (#773).
+MAX_VENUE_FIELD_CHARS = 100
+
+# Where a venue line ends. News articles put several fields on one line
+# ("会場：X 主催：Y 時間：Z"), so the line end is not a boundary. Stop at the
+# next "label：" (主催：, 登壇者：, or a time such as "11月25日（水）10:"), at
+# a quoted title or note marker after a space, at a postcode, at the end of a
+# sentence, or at a URL. A full-width space inside a name ("研究院　創意劇場")
+# is kept because no label follows it.
+_VENUE_STOP_RE = re.compile(
+    r'\s+(?=[^\s：:]{1,10}[：:])'
+    r'|\s+(?=[「『【■◆●※])'
+    r'|\s*〒'
+    r'|。'
+    r'|\s*(?:https?://|www\.)'
+)
+
+
+def _cap_venue_field(value: str | None) -> str | None:
+    """None when a venue/address value is too long to be a place."""
+    if value and len(value) > MAX_VENUE_FIELD_CHARS:
+        logger.warning(
+            "venue field dropped: %d chars > %d (%r…)",
+            len(value), MAX_VENUE_FIELD_CHARS, value[:40],
+        )
+        return None
+    return value
+
+
 _PREF_ADDR_INLINE_RE = re.compile(
     r'((?:東京都|大阪府|京都府|神奈川県|愛知県|福岡県|兵庫県|埼玉県|千葉県|'
     r'北海道|宮城県|広島県|静岡県|茨城県|岡山県|新潟県|長野県|栃木県|'
@@ -826,7 +857,7 @@ def _extract_venue_from_raw(text: str) -> dict:
     m = _VENUE_LABEL_RE.search(text)
     if not m:
         return {}
-    venue_line = m.group(1).strip()
+    venue_line = _VENUE_STOP_RE.split(m.group(1).strip(), maxsplit=1)[0].strip().rstrip('、,，-–— ').strip()
     # Strip inline hybrid/online suffix
     venue_name = re.split(
         r'[、,]?\s*(?:および|及び|Google Meet|またはGoogle|Zoom|オンライン)',
@@ -834,13 +865,17 @@ def _extract_venue_from_raw(text: str) -> dict:
     )[0].strip()
     # Remove trailing note in brackets e.g. "（教室は未定）"
     venue_name = re.sub(r'\s*[（(][^）)]{1,30}[）)]$', '', venue_name).strip()
+    venue_name = _cap_venue_field(venue_name)
     if venue_name:
         result["location_name"] = venue_name
     # Look for prefecture-prefixed address in the ~300 chars after 会場 line
     rest = text[m.end():]
     addr_m = _PREF_ADDR_INLINE_RE.search(rest[:300])
     if addr_m:
-        result["location_address"] = addr_m.group(1).strip()
+        addr = _VENUE_STOP_RE.split(addr_m.group(1).strip(), maxsplit=1)[0]
+        addr = _cap_venue_field(addr.rstrip("）) 　").strip())
+        if addr:
+            result["location_address"] = addr
     return result
 
 
@@ -3392,7 +3427,9 @@ def annotate_pending_events(
                 s = _str(val)
                 if s:
                     s = s.lstrip("：；:; \u3000")
-                return s or None
+                # An overlong value falls through to the next source in the
+                # `or` chain below (scraper → raw pre-extraction → GPT), #773.
+                return _cap_venue_field(s) or None
 
             # _SIMP_TO_TRAD and _to_trad() are now module-level — see top of file.
             # _loc_zh remains here as it depends on _loc() which is defined locally.
