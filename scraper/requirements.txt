@@ -1,6 +1,6 @@
 playwright==1.64.1
 supabase==2.34.0
-python-dotenv==1.2.2
+python-dotenv==1.2.4
 openai>=3.44.0
 # sentry-sdk 3.0.0 (2026-11) stops the logging integration from sending
 # events in tests/test_observability.py; stay on 2.x until it is adapted.
