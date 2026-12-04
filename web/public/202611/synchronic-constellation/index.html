@@ -186,9 +186,9 @@ let LANG = (()=>{ try{ const s=localStorage.getItem("lang"); if(s==="ja"||s==="e
   const nl=(navigator.language||"ja").toLowerCase(); return nl.startsWith("ja") ? "ja" : nl.startsWith("zh") ? "zh" : "en"; })();
 const T = {
   ja:{
-    kicker:"作品・資料リスト　クイックガイド", placeholder:"作品番号・資料番号・作家名・制作年", aria:"作品番号、資料番号、作家名または制作年で検索",
-    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>　年 <b>1935</b>',
-    lead:"作品番号・資料番号を入力すると個別ページへ、作家名または制作年・発行年（例：1935、1930年代、1930-1935）を入力すると該当する作品・資料の一覧を表示します。",
+    kicker:"作品・資料リスト　クイックガイド", placeholder:"番号・作家名・年（例 1905-06）", aria:"作品番号、資料番号、作家名または制作年で検索",
+    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>　年 <b>1905-06</b>',
+    lead:"作品番号・資料番号を入力すると個別ページへ、作家名または制作年・発行年（例：1935、1905-06、1930年代）を入力すると該当する作品・資料の一覧を表示します。",
     byChapter:"展示章から見る", topArtists:"作品・資料の多い作家",
     works:"作品", docs:"資料", n:(k)=>`${k}件`,
     coverage:(w,d)=>`<p><b>収録：</b>出品作品 ${w}件（0-01〜6-39）、資料 ${d}件（D1-001〜D6-041）</p><p>作品番号・資料番号の頭の数字は展示章に対応するものとして表示しています。</p>`,
@@ -209,9 +209,9 @@ const T = {
     ownerFmt:(link,kome)=>`${link}旧蔵${kome}`
   },
   en:{
-    kicker:"Quick Guide to the Works & Documents Lists", placeholder:"Artwork no., document no., artist or year", aria:"Search by artwork number, document number, artist name or year",
-    eg:'e.g. artwork <b>1-04</b> · document <b>D1-030</b> · artist <b>Chen Cheng-po</b> · year <b>1935</b>',
-    lead:"Enter an artwork or document number to open its page, or an artist's name or a year (e.g. 1935, 1930s, 1930-1935) to list related works and documents.",
+    kicker:"Quick Guide to the Works & Documents Lists", placeholder:"No., artist or year (e.g. 1905-06)", aria:"Search by artwork number, document number, artist name or year",
+    eg:'e.g. artwork <b>1-04</b> · document <b>D1-030</b> · artist <b>Chen Cheng-po</b> · year <b>1905-06</b>',
+    lead:"Enter an artwork or document number to open its page, or an artist's name or a year (e.g. 1935, 1905-06, 1930s) to list related works and documents.",
     byChapter:"Browse by chapter", topArtists:"Artists with the most entries",
     works:"Works", docs:"Documents", n:(k)=>`${k}`,
     coverage:(w,d)=>`<p><b>Included:</b> ${w} artworks (0-01–6-39) and ${d} documents (D1-001–D6-041).</p><p>The first digit of each artwork and document number is shown as the exhibition chapter.</p>`,
@@ -232,9 +232,9 @@ const T = {
     ownerFmt:(link,kome)=>`formerly in the collection of ${link}${kome}`
   },
   zh:{
-    kicker:"作品・資料清單　快速指南", placeholder:"作品編號・資料編號・作家名・年份", aria:"以作品編號、資料編號、作家名或年份搜尋",
-    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>　年份 <b>1935</b>',
-    lead:"輸入作品編號或資料編號即可前往個別頁面；輸入作家名或創作年・發行年（例：1935、1930年代、1930-1935）則列出相關的作品與資料。",
+    kicker:"作品・資料清單　快速指南", placeholder:"編號・作家名・年（例 1905-06）", aria:"以作品編號、資料編號、作家名或年份搜尋",
+    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>　年份 <b>1905-06</b>',
+    lead:"輸入作品編號或資料編號即可前往個別頁面；輸入作家名或創作年・發行年（例：1935、1905-06、1930年代）則列出相關的作品與資料。",
     byChapter:"依展覽章節瀏覽", topArtists:"作品・資料較多的作家",
     works:"作品", docs:"資料", n:(k)=>`${k}件`,
     coverage:(w,d)=>`<p><b>收錄：</b>展出作品 ${w}件（0-01〜6-39）、資料 ${d}件（D1-001〜D6-041）</p><p>作品編號・資料編號開頭的數字，對應展覽章節。</p><p>中文版本中標示「（非官方翻譯）」之處，為本頁自行翻譯，並非展覽官方譯名；介面文字亦為本頁自行翻譯。其餘中文為既有的台灣通用寫法，或將日文漢字依正體字形轉換而成。</p>`,
