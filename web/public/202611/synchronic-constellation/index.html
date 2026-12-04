@@ -186,16 +186,16 @@ let LANG = (()=>{ try{ const s=localStorage.getItem("lang"); if(s==="ja"||s==="e
   const nl=(navigator.language||"ja").toLowerCase(); return nl.startsWith("ja") ? "ja" : nl.startsWith("zh") ? "zh" : "en"; })();
 const T = {
   ja:{
-    kicker:"作品・資料リスト　クイックガイド", placeholder:"作品番号・資料番号・作家名", aria:"作品番号、資料番号または作家名で検索",
-    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>',
-    lead:"作品番号・資料番号を入力すると個別ページへ、作家名を入力すると該当する作品・資料の一覧を表示します。",
+    kicker:"作品・資料リスト　クイックガイド", placeholder:"作品番号・資料番号・作家名・制作年", aria:"作品番号、資料番号、作家名または制作年で検索",
+    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>　年 <b>1935</b>',
+    lead:"作品番号・資料番号を入力すると個別ページへ、作家名または制作年・発行年（例：1935、1930年代、1930-1935）を入力すると該当する作品・資料の一覧を表示します。",
     byChapter:"展示章から見る", topArtists:"作品・資料の多い作家",
     works:"作品", docs:"資料", n:(k)=>`${k}件`,
     coverage:(w,d)=>`<p><b>収録：</b>出品作品 ${w}件（0-01〜6-39）、資料 ${d}件（D1-001〜D6-041）</p><p>作品番号・資料番号の頭の数字は展示章に対応するものとして表示しています。</p>`,
     workNo:"作品番号", docNo:"資料番号", tapHint:"タップ、または検索キーで詳細を表示",
     docNotFound:(id,r,ch)=>`<b>${id}</b> は資料リストに見つかりませんでした。<br>${r?`第${ch}章の資料番号は ${r.first} 〜 ${r.last} です${ch==="5"?"（D5-055・D5-061 は記載なし）":""}。`:"資料番号は D1〜D6 で始まります。"}`,
     workNotFound:(id,r,ch)=>`作品番号 <b>${id}</b> は作品リストに見つかりませんでした。<br>${r?`第${ch}章の作品番号は ${r.first} 〜 ${r.last} です${ch==="1"?"（1-28 は記載なし）":""}。`:"作品番号は 0-01〜6-39 です。"}<br><span class="sm">資料番号は「D1-030」のように D を付けて入力してください。</span>`,
-    hWorksByArtist:"作品｜作家名で一致", hDocsByArtist:"資料｜作家名で一致", hOther:"作品名・資料名・旧蔵者・所蔵で一致",
+    hWorksByArtist:"作品｜作家名で一致", hDocsByArtist:"資料｜作家名で一致", hOther:"作品名・資料名・旧蔵者・所蔵で一致", hWorksByYear:"作品｜制作年で一致", hDocsByYear:"資料｜制作年・発行年で一致",
     noMatch:(q)=>`「<b>${q}</b>」に一致する作品・資料は見つかりませんでした。<br><span class="sm">作品番号は「1-04」、資料番号は「D1-030」のように入力できます。</span>`,
     back:"検索に戻る", top:"トップ", chapter:"展示章", chBadge:(n)=>n?`第${n}章`:"序", chNo:(n)=>n?"":"序",
     fChapter:"展示章", fArtist:"作家名", fLife:"生没年", fYear:"制作年", fMat:"素材・技法", fSize:"サイズ", fColl:"所蔵",
@@ -209,16 +209,16 @@ const T = {
     ownerFmt:(link,kome)=>`${link}旧蔵${kome}`
   },
   en:{
-    kicker:"Quick Guide to the Works & Documents Lists", placeholder:"Artwork no., document no., or artist", aria:"Search by artwork number, document number or artist name",
-    eg:'e.g. artwork <b>1-04</b> · document <b>D1-030</b> · artist <b>Chen Cheng-po</b>',
-    lead:"Enter an artwork or document number to open its page, or an artist's name to list related works and documents.",
+    kicker:"Quick Guide to the Works & Documents Lists", placeholder:"Artwork no., document no., artist or year", aria:"Search by artwork number, document number, artist name or year",
+    eg:'e.g. artwork <b>1-04</b> · document <b>D1-030</b> · artist <b>Chen Cheng-po</b> · year <b>1935</b>',
+    lead:"Enter an artwork or document number to open its page, or an artist's name or a year (e.g. 1935, 1930s, 1930-1935) to list related works and documents.",
     byChapter:"Browse by chapter", topArtists:"Artists with the most entries",
     works:"Works", docs:"Documents", n:(k)=>`${k}`,
     coverage:(w,d)=>`<p><b>Included:</b> ${w} artworks (0-01–6-39) and ${d} documents (D1-001–D6-041).</p><p>The first digit of each artwork and document number is shown as the exhibition chapter.</p>`,
     workNo:"Artwork No.", docNo:"Document No.", tapHint:"Tap, or press search, to open",
     docNotFound:(id,r,ch)=>`<b>${id}</b> is not in the document list.<br>${r?`Chapter ${ch} documents run from ${r.first} to ${r.last}${ch==="5"?" (no entries for D5-055 and D5-061)":""}.`:"Document numbers start with D1–D6."}`,
     workNotFound:(id,r,ch)=>`Artwork <b>${id}</b> is not in the list of works.<br>${r?`Chapter ${ch} artworks run from ${r.first} to ${r.last}${ch==="1"?" (no entry for 1-28)":""}.`:"Artwork numbers run from 0-01 to 6-39."}<br><span class="sm">For documents, add a D, e.g. “D1-030”.</span>`,
-    hWorksByArtist:"Works · artist match", hDocsByArtist:"Documents · author match", hOther:"Title, former owner or collection match",
+    hWorksByArtist:"Works · artist match", hDocsByArtist:"Documents · author match", hOther:"Title, former owner or collection match", hWorksByYear:"Works · year match", hDocsByYear:"Documents · year match",
     noMatch:(q)=>`No works or documents match “<b>${q}</b>”.<br><span class="sm">Try an artwork number like “1-04” or a document number like “D1-030”.</span>`,
     back:"Back to search", top:"Home", chapter:"Chapter", chBadge:(n)=>n?`Ch. ${n}`:"Intro", chNo:(n)=>"",
     fChapter:"Chapter", fArtist:"Artist", fLife:"Life dates", fYear:"Year", fMat:"Medium", fSize:"Dimensions", fColl:"Collection",
@@ -232,16 +232,16 @@ const T = {
     ownerFmt:(link,kome)=>`formerly in the collection of ${link}${kome}`
   },
   zh:{
-    kicker:"作品・資料清單　快速指南", placeholder:"作品編號・資料編號・作家名", aria:"以作品編號、資料編號或作家名搜尋",
-    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>',
-    lead:"輸入作品編號或資料編號即可前往個別頁面；輸入作家名則列出相關的作品與資料。",
+    kicker:"作品・資料清單　快速指南", placeholder:"作品編號・資料編號・作家名・年份", aria:"以作品編號、資料編號、作家名或年份搜尋",
+    eg:'例：作品 <b>1-04</b>　資料 <b>D1-030</b>　作家 <b>陳澄波</b>　年份 <b>1935</b>',
+    lead:"輸入作品編號或資料編號即可前往個別頁面；輸入作家名或創作年・發行年（例：1935、1930年代、1930-1935）則列出相關的作品與資料。",
     byChapter:"依展覽章節瀏覽", topArtists:"作品・資料較多的作家",
     works:"作品", docs:"資料", n:(k)=>`${k}件`,
     coverage:(w,d)=>`<p><b>收錄：</b>展出作品 ${w}件（0-01〜6-39）、資料 ${d}件（D1-001〜D6-041）</p><p>作品編號・資料編號開頭的數字，對應展覽章節。</p><p>中文版本中標示「（非官方翻譯）」之處，為本頁自行翻譯，並非展覽官方譯名；介面文字亦為本頁自行翻譯。其餘中文為既有的台灣通用寫法，或將日文漢字依正體字形轉換而成。</p>`,
     workNo:"作品編號", docNo:"資料編號", tapHint:"點選，或按搜尋鍵即可查看詳情",
     docNotFound:(id,r,ch)=>`資料清單中找不到 <b>${id}</b>。<br>${r?`第${ch}章的資料編號為 ${r.first} 〜 ${r.last}${ch==="5"?"（D5-055・D5-061 未收錄）":""}。`:"資料編號以 D1〜D6 開頭。"}`,
     workNotFound:(id,r,ch)=>`作品清單中找不到作品編號 <b>${id}</b>。<br>${r?`第${ch}章的作品編號為 ${r.first} 〜 ${r.last}${ch==="1"?"（1-28 未收錄）":""}。`:"作品編號為 0-01〜6-39。"}<br><span class="sm">輸入資料編號時，請加上 D，例如「D1-030」。</span>`,
-    hWorksByArtist:"作品｜作家名符合", hDocsByArtist:"資料｜作家名符合", hOther:"作品名・資料名・舊藏者・收藏單位符合",
+    hWorksByArtist:"作品｜作家名符合", hDocsByArtist:"資料｜作家名符合", hOther:"作品名・資料名・舊藏者・收藏單位符合", hWorksByYear:"作品｜創作年符合", hDocsByYear:"資料｜創作年・發行年符合",
     noMatch:(q)=>`找不到符合「<b>${q}</b>」的作品或資料。<br><span class="sm">作品編號可輸入「1-04」，資料編號可輸入「D1-030」。</span>`,
     back:"回到搜尋", top:"首頁", chapter:"展覽章節", chBadge:(n)=>n?`第${n}章`:"序", chNo:(n)=>n?"":"序",
     fChapter:"展覽章節", fArtist:"作家", fLife:"生歿年", fYear:"創作年", fMat:"素材・技法", fSize:"尺寸", fColl:"收藏",
@@ -270,6 +270,31 @@ function norm(s){
   return o.replace(/[\s・･·‧=＝\-‐ー–—―「」『』《》［］\[\]（）()、，,。.:：*＊'’“”"]/g,"");
 }
 const pad = (n,w)=>String(+n).padStart(w,"0");
+/* ---------- year search ---------- */
+const YR_DASH="[-‐–—―〜~]";
+// "1930–38" / "1942–43" / "1930s" / "1940年代" / "1933.3.12" / "1940、1982再プリント" -> [[from,to],...]
+function yearSpans(s){
+  s=(s||"").normalize("NFKC"); const out=[];
+  const re=new RegExp("(?<!\\d)(\\d{4})(?!\\d)(?:\\s*(s(?![a-z])|年代)|\\s*"+YR_DASH+"\\s*(\\d{4}|\\d{2})(?!\\d))?","gi");
+  let m;
+  while((m=re.exec(s))){
+    const a=+m[1]; let b=a;
+    if(m[2]) b=a+9;
+    else if(m[3]){ const e = m[3].length===4 ? +m[3] : Math.floor(a/100)*100 + +m[3]; if(e>=a) b=e; }
+    out.push([a,b]);
+  }
+  return out;
+}
+// query: "1935" / "1935年" / "1930s" / "1930年代" / "1930-1935" / "1930–35" -> [from,to] or null
+function parseYearQuery(q){
+  const s=(q||"").normalize("NFKC").trim().toLowerCase();
+  if(!new RegExp("^(?:c\\.?\\s*)?\\d{4}\\s*(?:s|年代|年|\\s*"+YR_DASH+"\\s*(?:\\d{4}|\\d{2})\\s*年?)?$").test(s)) return null;
+  const sp=yearSpans(s); return sp.length===1 ? sp[0] : null;
+}
+const yearHit=(x,yq)=>x.yr.some(([a,b])=>a<=yq[1] && b>=yq[0]);
+// narrowest matching span first (exact year before wide ranges such as 1895-1945); ties keep list order
+const yearWidth=(x,yq)=>Math.min(...x.yr.filter(([a,b])=>a<=yq[1] && b>=yq[0]).map(([a,b])=>b-a));
+const byYear=(arr,yq)=>arr.map((x,i)=>[yearWidth(x,yq),i,x]).sort((p,q)=>p[0]-q[0]||p[1]-q[1]).map(r=>r[2]);
 function parseQuery(q){
   const s=(q||"").normalize("NFKC").trim().toUpperCase();
   let m;
@@ -297,8 +322,8 @@ function splitNamesEn(s){
 const docById = Object.fromEntries(DOCS.map((d,i)=>[d.id,i]));
 const workById = Object.fromEntries(WORKS.map((w,i)=>[w.id,i]));
 const docSubs = id => DOCS.filter(d=>d.id.startsWith(id+"-"));
-DOCS.forEach(d=>{ d.kind="doc"; d.ch=+d.id[1]; d.nA=norm(d.author+" "+d.author_en+" "+(d.z.author||"")); d.nO=norm([d.title,d.title_en,d.owner,d.owner_en,d.collection,d.collection_en,d.publisher,d.publisher_en,d.z.title,d.z.owner,d.z.collection,d.z.publisher].join(" ")); d.href=d.id; d.label=d.id; });
-WORKS.forEach(w=>{ w.kind="work"; w.ch=+w.id[0]; w.nA=norm([w.artist,w.artist_zh,w.artist_en,w.reading,w.z.artist].join(" ")); w.nO=norm([w.title,w.title_zh,w.title_en,w.collection,w.collection_en,w.material,w.material_en,w.z.title,w.z.collection,w.z.material].join(" ")); w.href="A"+w.id; w.label=w.id; });
+DOCS.forEach(d=>{ d.kind="doc"; d.ch=+d.id[1]; d.nA=norm(d.author+" "+d.author_en+" "+(d.z.author||"")); d.nO=norm([d.title,d.title_en,d.owner,d.owner_en,d.collection,d.collection_en,d.publisher,d.publisher_en,d.z.title,d.z.owner,d.z.collection,d.z.publisher].join(" ")); d.href=d.id; d.label=d.id; d.yr=yearSpans(d.year); d.nY=norm([d.year,d.year_en,d.z.year].join(" ")); });
+WORKS.forEach(w=>{ w.kind="work"; w.ch=+w.id[0]; w.nA=norm([w.artist,w.artist_zh,w.artist_en,w.reading,w.z.artist].join(" ")); w.nO=norm([w.title,w.title_zh,w.title_en,w.collection,w.collection_en,w.material,w.material_en,w.z.title,w.z.collection,w.z.material].join(" ")); w.href="A"+w.id; w.label=w.id; w.yr=yearSpans(w.year); w.nY=norm([w.year,w.year_en,w.z.year].join(" ")); });
 const RANGE={};
 function addRange(kind,arr){ arr.forEach(x=>{ const k=kind+x.ch; if(!RANGE[k]) RANGE[k]={first:x.id,last:x.id,n:0}; RANGE[k].last=x.id; RANGE[k].n++; }); }
 addRange("d",DOCS); addRange("w",WORKS);
@@ -325,7 +350,7 @@ function itemHTML(x,q,extra){
   const c=CHAPTERS[x.ch];
   const who = x.kind==="work" ? v(x,"artist") : v(x,"author");
   const whoK = x.kind==="work" ? "artist" : "author";
-  const sub=[who?highlight(who,q):"", extra?highlight(extra,q):"", esc(v(x,"year"))].filter(Boolean).join("　");
+  const sub=[who?highlight(who,q):"", extra?highlight(extra,q):"", highlight(v(x,"year"),q)].filter(Boolean).join("　");
   const flag = (isAI(x,"title")||isAI(x,whoK)) ? MT : "";
   const tag = x.kind==="work" ? `<span class="kt kw">${LANG==="en"?"Work":"作品"}</span>` : `<span class="kt kd">${LANG==="en"?"Doc":"資料"}</span>`;
   return `<li><button type="button" class="item" data-go="${x.href}">
@@ -472,10 +497,19 @@ function renderResults(){
   }
   if(p && p.type==="chapter"){ box.innerHTML=`<section class="sec"><button type="button" class="chap" data-go="ch${p.ch}">${chapRow(p.ch)}</button></section>`; return; }
   const nq=norm(raw); if(!nq){ box.innerHTML=""; return; }
-  const wA=WORKS.filter(w=>w.nA.includes(nq));
-  const dA=DOCS.filter(d=>d.nA.includes(nq));
-  const oth=[...WORKS.filter(w=>!w.nA.includes(nq)&&w.nO.includes(nq)), ...DOCS.filter(d=>!d.nA.includes(nq)&&d.nO.includes(nq))];
+  // year query (1935 / 1930s / 1930-1935): items whose year or year range overlaps come first
+  const yq=parseYearQuery(raw);
+  const isY = yq ? x=>yearHit(x,yq) : ()=>false;
+  const wY=yq?byYear(WORKS.filter(isY),yq):[], dY=yq?byYear(DOCS.filter(isY),yq):[];
+  const wA=WORKS.filter(w=>!isY(w)&&w.nA.includes(nq));
+  const dA=DOCS.filter(d=>!isY(d)&&d.nA.includes(nq));
+  const oth=[...WORKS.filter(w=>!isY(w)&&!w.nA.includes(nq)&&w.nO.includes(nq)), ...DOCS.filter(d=>!isY(d)&&!d.nA.includes(nq)&&d.nO.includes(nq))];
+  // non-numeric year text (不詳 / 戦後 / 19世紀 / c. ...) for items not matched above
+  const rest=x=>!isY(x)&&!x.nA.includes(nq)&&!x.nO.includes(nq)&&x.nY.includes(nq);
+  const wT=yq?[]:WORKS.filter(rest), dT=yq?[]:DOCS.filter(rest);
   let h="";
+  if(wY.length) h+=`<section class="sec">${H2(t("hWorksByYear"),wY.length)}${listHTML(wY,raw)}</section>`;
+  if(dY.length) h+=`<section class="sec">${H2(t("hDocsByYear"),dY.length)}${listHTML(dY,raw)}</section>`;
   if(wA.length) h+=`<section class="sec">${H2(t("hWorksByArtist"),wA.length)}${listHTML(wA,raw)}</section>`;
   if(dA.length) h+=`<section class="sec">${H2(t("hDocsByArtist"),dA.length)}${listHTML(dA,raw)}</section>`;
   if(oth.length) h+=`<section class="sec">${H2(t("hOther"),oth.length)}<ul class="list">${oth.map(x=>{
@@ -485,6 +519,8 @@ function renderResults(){
     if(x.kind==="work" && !has(v(x,"title"))) extra = has(x.title_zh)?x.title_zh : has(v(x,"collection"))?v(x,"collection") : has(v(x,"material"))?v(x,"material") : "";
     return itemHTML(x,raw,extra);
   }).join("")}</ul></section>`;
+  if(wT.length) h+=`<section class="sec">${H2(t("hWorksByYear"),wT.length)}${listHTML(wT,raw)}</section>`;
+  if(dT.length) h+=`<section class="sec">${H2(t("hDocsByYear"),dT.length)}${listHTML(dT,raw)}</section>`;
   if(!h) h=`<section class="sec"><div class="empty">${T[LANG].noMatch(esc(raw))}</div></section>`;
   box.innerHTML=h;
 }
