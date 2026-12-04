@@ -33,6 +33,7 @@ test("an RPC error or a non-number result fails closed", () => {
 for (const [route, kind] of [
   ["app/api/account/annotate-event/route.ts", "annotate"],
   ["app/api/account/extract-from-image/route.ts", "extract"],
+  ["app/api/account/extract-from-text/route.ts", "extract"],
 ] as const) {
   test(`${route} consumes the ${kind} quota before calling OpenAI`, () => {
     const src = read(route);

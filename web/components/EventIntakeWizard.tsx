@@ -9,6 +9,7 @@ import Button from "@/components/Button";
 import AdminEventForm, { EMPTY_FORM, type FormState } from "@/components/AdminEventForm";
 import EventIntakeStepper from "@/components/EventIntakeStepper";
 import PosterLightbox from "@/components/PosterLightbox";
+import { RadioGroup } from "@/components/UiControls";
 import { createOwnerDraft, updateOwnerDraft, updateOwnerEvent } from "@/app/actions/owner-events";
 import {
   createDraftEvent,
@@ -20,13 +21,17 @@ import { collectMissingRequiredFields, buildMissingFieldsMessage } from "@/lib/e
 import {
   ANNOTATE_LOCATION_FIELDS,
   TRANSLATION_LOCK_FIELDS,
+  INTAKE_TEXT_MAX_CHARS,
+  INTAKE_TEXT_MIN_CHARS,
+  detectIntakeTextLanguage,
   getActionErrorMessage,
   pickReturnedFormFields,
   readJsonResponse,
+  type IntakeTextLang,
 } from "@/lib/eventIntakeClient";
 
 type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
-type WizardMode = "choice" | "manual" | "image";
+type WizardMode = "choice" | "manual" | "image" | "text";
 type PaidChoice = "" | "free" | "paid";
 
 interface Props {
@@ -59,6 +64,10 @@ export default function EventIntakeWizard({ context, locale }: Props) {
   const [posterPreview, setPosterPreview] = useState<string | null>(null);
   const [posterDataUrl, setPosterDataUrl] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  // Paste intake: the announcement text and the language the organizer picked.
+  // The picker follows auto-detection until the organizer touches it.
+  const [pasteText, setPasteText] = useState("");
+  const [pasteLang, setPasteLang] = useState<IntakeTextLang | "">("");
   const [, startTransition] = useTransition();
 
   // Admin-only: parent-event candidates are fetched lazily the first time the
@@ -72,6 +81,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
   const busyStartedAtRef = useRef<number | null>(null);
   const actionLockRef = useRef(false);
   const parentEventsInFlightRef = useRef(false);
+  const pasteLangTouchedRef = useRef(false);
   const autoFilledFieldsRef = useRef<Set<string>>(new Set());
   const manualEditedFieldsRef = useRef<Set<string>>(new Set());
   const translationEditedFieldsRef = useRef<Set<string>>(new Set());
@@ -107,6 +117,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
       opt: { lockedTranslationFields?: string[]; paidChoiceMade?: boolean; requireBusinessHours?: boolean },
     ) => Promise<ActionResult<Event>>;
     extractEndpoint: string;
+    extractTextEndpoint: string;
     annotateEndpoint: string;
     returnPath: string;
     showParentEvent: boolean;
@@ -116,6 +127,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
         updateDraft: (id, f) => updateAdminEvent(id, f, { isActive: false }),
         publish: (id, f, opt) => publishAdminWizardEvent(id, f, opt),
         extractEndpoint: "/api/admin/extract-from-image",
+        extractTextEndpoint: "/api/admin/extract-from-text",
         annotateEndpoint: "/api/admin/annotate-event",
         returnPath: `/${locale}/admin`,
         showParentEvent: true,
@@ -125,6 +137,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
         updateDraft: (id, f) => updateOwnerDraft(id, f),
         publish: (id, f, opt) => updateOwnerEvent(id, f, opt),
         extractEndpoint: "/api/account/extract-from-image",
+        extractTextEndpoint: "/api/account/extract-from-text",
         annotateEndpoint: "/api/account/annotate-event",
         returnPath: `/${locale}/account?tab=myEvents`,
         showParentEvent: false,
@@ -311,6 +324,10 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     }
     if (error === "aiSystemQuotaExceeded") return tIntake("aiSystemQuotaExceeded");
     if (error === "aiQuotaUnavailable") return tIntake("aiQuotaUnavailable");
+    if (error === "textTooShort" || error === "textRequired") return tIntake("pasteTooShort");
+    if (error === "textTooLong") return tIntake("pasteTooLong", { max: INTAKE_TEXT_MAX_CHARS });
+    if (error === "languageRequired") return tIntake("pasteLanguageRequired");
+    if (error === "textExtractFailed") return tIntake("pasteExtractFailed");
     return error;
   }
 
@@ -323,6 +340,61 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     setActionError(null);
     setMode("image");
     setStep(1);
+  }
+
+  function handleChooseText() {
+    setActionError(null);
+    setMode("text");
+    setStep(1);
+  }
+
+  function handlePasteTextChange(value: string) {
+    setPasteText(value);
+    if (!pasteLangTouchedRef.current) {
+      setPasteLang(value.trim() ? (detectIntakeTextLanguage(value) ?? "") : "");
+    }
+  }
+  function handlePasteLangChange(lang: IntakeTextLang) {
+    pasteLangTouchedRef.current = true;
+    setPasteLang(lang);
+  }
+
+  async function handleExtractText() {
+    if (actionLockRef.current) return;
+    const text = pasteText.trim();
+    if (text.length < INTAKE_TEXT_MIN_CHARS) {
+      setActionError(tIntake("pasteTooShort"));
+      return;
+    }
+    if (text.length > INTAKE_TEXT_MAX_CHARS) {
+      setActionError(tIntake("pasteTooLong", { max: INTAKE_TEXT_MAX_CHARS }));
+      return;
+    }
+    if (!pasteLang) {
+      setActionError(tIntake("pasteLanguageRequired"));
+      return;
+    }
+    beginBusy("extracting");
+    try {
+      const res = await fetch(cfg.extractTextEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, language: pasteLang }),
+        signal: AbortSignal.timeout(58000),
+      });
+      const data = await readJsonResponse(res);
+      if (!res.ok) {
+        const errKey = typeof data.error === "string" ? data.error : null;
+        throw new Error(errKey ? describeServerError(errKey, data.limit) : tIntake("pasteExtractFailed"));
+      }
+      // The organizer's language choice wins over anything the model returns.
+      applyOcrFields({ ...((data.fields ?? {}) as Record<string, unknown>), primary_language: pasteLang });
+      setStep(2);
+    } catch (error: unknown) {
+      setActionError(getActionErrorMessage(error, tIntake("pasteExtractFailed")));
+    } finally {
+      finishBusy("extracting");
+    }
   }
 
   function handleSelectImage() {
@@ -364,7 +436,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     }
   }
 
-  // Shared by manual step1 and image step2.
+  // Shared by manual step1, image step2 and text step2.
   async function handleSaveAndTranslate() {
     if (actionLockRef.current) return;
     const missing = collectMissingRequiredFields(form, {
@@ -397,7 +469,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
           lockedFields: getLockedLocationFields(),
           overwriteableFields: getOverwriteableLocationFields(),
           lockedTranslationFields: mergeLockedTranslations({
-            includePrimaryProvenance: mode === "manual",
+            includePrimaryProvenance: mode !== "image",
           }),
         }),
         signal: AbortSignal.timeout(58000),
@@ -410,7 +482,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
         throw new Error(detail ? `${base}（${detail}）` : base);
       }
       applyReturnedFields((data.fields ?? {}) as Record<string, unknown>);
-      setStep(mode === "manual" ? 2 : 3);
+      setStep(totalSteps);
     } catch (error: unknown) {
       setActionError(getActionErrorMessage(error, tIntake("requiredFieldsMissing")));
     } finally {
@@ -444,7 +516,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     try {
       const res = await cfg.publish(eventId, form, {
         lockedTranslationFields: mergeLockedTranslations({
-          includePrimaryProvenance: mode === "manual",
+          includePrimaryProvenance: mode !== "image",
         }),
         paidChoiceMade: paidChoice !== "",
         requireBusinessHours: true,
@@ -470,7 +542,8 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     const noSave =
       mode === "choice" ||
       (mode === "manual" && step === 1) ||
-      (mode === "image" && step === 1);
+      (mode === "image" && step === 1) ||
+      (mode === "text" && step === 1);
     if (noSave) {
       router.push(cfg.returnPath);
       return;
@@ -534,6 +607,10 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     fieldVisibilityPublic: tIntake("fieldVisibilityPublic"),
     fieldVisibilityPrivate: tIntake("fieldVisibilityPrivate"),
     fieldVisibilityLockedNote: tIntake("fieldVisibilityLockedNote"),
+    compareTitle: tIntake("compareTitle"),
+    compareHint: tIntake("compareHint"),
+    compareOriginal: tIntake("compareOriginal"),
+    compareTranslated: tIntake("compareTranslated"),
   };
 
   const stepDesc =
@@ -541,17 +618,26 @@ export default function EventIntakeWizard({ context, locale }: Props) {
       ? step === 1
         ? tIntake("manualStep1Desc")
         : tIntake("manualStep2Desc")
-      : step === 1
-        ? tIntake("imageStep1Desc")
-        : step === 2
-          ? tIntake("imageStep2Desc")
-          : tIntake("imageStep3Desc");
+      : mode === "text"
+        ? step === 1
+          ? tIntake("textStep1Desc")
+          : step === 2
+            ? tIntake("textStep2Desc")
+            : tIntake("textStep3Desc")
+        : step === 1
+          ? tIntake("imageStep1Desc")
+          : step === 2
+            ? tIntake("imageStep2Desc")
+            : tIntake("imageStep3Desc");
 
   const totalSteps = mode === "manual" ? 2 : 3;
   const isBasicInfoStep =
-    (mode === "manual" && step === 1) || (mode === "image" && step === 2);
+    (mode === "manual" && step === 1) || (mode !== "manual" && step === 2);
+  // Final step of every mode: the three languages are shown side by side.
+  const isReviewStep = step === totalSteps;
   const nameDescriptionLangs: Locale[] = isBasicInfoStep ? [primaryLang] : CONTENT_LANGS;
-  const showForm = !(mode === "image" && step === 1);
+  const showForm = !(mode !== "manual" && step === 1);
+  const pasteLength = pasteText.trim().length;
   const busy = saving || extracting || annotating;
   const elapsedSec = Math.floor(busyElapsedMs / 1000);
 
@@ -569,8 +655,20 @@ export default function EventIntakeWizard({ context, locale }: Props) {
         </Button>
       );
     }
-    const isPublishStep = (mode === "manual" && step === 2) || (mode === "image" && step === 3);
-    if (isPublishStep) {
+    if (mode === "text" && step === 1) {
+      return (
+        <Button
+          type="button"
+          onClick={handleExtractText}
+          disabled={busy || pasteLength < INTAKE_TEXT_MIN_CHARS || !pasteLang}
+          loading={extracting}
+          className="min-w-[11rem] shadow-sm"
+        >
+          {tIntake("extractText")}
+        </Button>
+      );
+    }
+    if (isReviewStep) {
       return (
         <Button
           type="button"
@@ -600,7 +698,22 @@ export default function EventIntakeWizard({ context, locale }: Props) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <h1 className="text-2xl font-bold text-fg-strong">{tIntake("chooseTitle")}</h1>
+        <Button
+          type="button"
+          onClick={handleChooseText}
+          className="h-24 w-full text-base shadow-sm"
+        >
+          {tIntake("chooseText")}
+        </Button>
         <div className="grid gap-4 sm:grid-cols-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleChooseImage}
+            className="h-24 text-base shadow-sm"
+          >
+            {tIntake("chooseImage")}
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -609,13 +722,6 @@ export default function EventIntakeWizard({ context, locale }: Props) {
           >
             {tIntake("chooseManual")}
           </Button>
-          <Button
-            type="button"
-            onClick={handleChooseImage}
-            className="h-24 text-base shadow-sm"
-          >
-            {tIntake("chooseImage")}
-          </Button>
         </div>
       </div>
     );
@@ -623,7 +729,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
 
   return (
     <div
-      className="mx-auto max-w-3xl space-y-6"
+      className={`mx-auto space-y-6 ${isReviewStep ? "max-w-5xl" : "max-w-3xl"}`}
       style={footerH ? { paddingBottom: footerH + 24 } : undefined}
     >
       <h1 className="text-2xl font-bold text-fg-strong">{tIntake("chooseTitle")}</h1>
@@ -633,7 +739,9 @@ export default function EventIntakeWizard({ context, locale }: Props) {
         labels={
           mode === "manual"
             ? [tIntake("stepBasicInfo"), tIntake("stepReview")]
-            : [tIntake("stepImageUpload"), tIntake("stepImageReview"), tIntake("stepReview")]
+            : mode === "text"
+              ? [tIntake("stepTextPaste"), tIntake("stepImageReview"), tIntake("stepReview")]
+              : [tIntake("stepImageUpload"), tIntake("stepImageReview"), tIntake("stepReview")]
         }
       />
       <p className="text-sm text-fg-muted">{stepDesc}</p>
@@ -657,6 +765,49 @@ export default function EventIntakeWizard({ context, locale }: Props) {
               accept="image/*"
               onChange={handlePosterChange}
             />
+          </div>
+        </div>
+      )}
+
+      {mode === "text" && step === 1 && (
+        <div className="space-y-4 rounded-2xl bg-paper/60 p-5">
+          <div>
+            <label htmlFor="intake-paste-text" className="mb-1 block text-xs text-fg-muted">
+              {tIntake("pasteLabel")}
+              <span className="text-green-600">{" *"}</span>
+            </label>
+            <textarea
+              id="intake-paste-text"
+              rows={12}
+              value={pasteText}
+              onChange={(e) => handlePasteTextChange(e.target.value)}
+              placeholder={tIntake("pastePlaceholder")}
+              disabled={extracting}
+              className="w-full resize-y rounded-lg border border-line-strong bg-paper px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400"
+            />
+            <p
+              className={`mt-1 text-right text-xs ${
+                pasteLength > INTAKE_TEXT_MAX_CHARS ? "font-semibold text-red-600" : "text-fg-subtle"
+              }`}
+            >
+              {pasteLength} / {INTAKE_TEXT_MAX_CHARS}
+            </p>
+          </div>
+          <div>
+            <div className="mb-2 block text-xs text-fg-muted">
+              {tIntake("pasteLanguageLabel")}
+              <span className="text-green-600">{" *"}</span>
+            </div>
+            <RadioGroup
+              value={pasteLang}
+              onChange={(v) => handlePasteLangChange(v as IntakeTextLang)}
+              disabled={extracting}
+              options={CONTENT_LANGS.map((l) => ({
+                value: l,
+                label: tIntake(l === "ja" ? "langJa" : l === "zh" ? "langZh" : "langEn"),
+              }))}
+            />
+            <p className="mt-2 text-xs text-fg-subtle">{tIntake("pasteLanguageHint")}</p>
           </div>
         </div>
       )}
@@ -691,6 +842,7 @@ export default function EventIntakeWizard({ context, locale }: Props) {
             locale={locale}
             fieldLabels={fieldLabels}
             nameDescriptionLangs={nameDescriptionLangs}
+            compareTranslations={isReviewStep}
             showParentEvent={cfg.showParentEvent}
             parentEventsStatus={parentEventsStatus}
             onParentEventsOpen={loadParentEvents}

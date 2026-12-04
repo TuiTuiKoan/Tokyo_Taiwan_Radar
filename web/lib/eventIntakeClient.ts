@@ -59,3 +59,20 @@ export function pickReturnedFormFields<T extends FormShape>(
     ),
   ) as Partial<T>;
 }
+
+// ── Paste intake (spec `paste-intake`) ────────────────────────────────────────
+export type IntakeTextLang = "ja" | "zh" | "en";
+export const INTAKE_TEXT_MIN_CHARS = 20;
+export const INTAKE_TEXT_MAX_CHARS = 6000;
+
+/**
+ * Guess the language of a pasted announcement so the language picker starts on
+ * the likely answer. Kana means Japanese; otherwise Han characters mean Chinese;
+ * otherwise English. Returns null for text with no letters at all.
+ */
+export function detectIntakeTextLanguage(text: string): IntakeTextLang | null {
+  if (/[぀-ヿｦ-ﾟ]/.test(text)) return "ja";
+  if (/[㐀-鿿]/.test(text)) return "zh";
+  if (/[A-Za-z]/.test(text)) return "en";
+  return null;
+}
