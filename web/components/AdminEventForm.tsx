@@ -59,6 +59,11 @@ interface Props {
   fieldLabels?: Partial<Record<string, string>>;
   /** Languages to render for name/description blocks. Defaults to all three. */
   nameDescriptionLangs?: Locale[];
+  /**
+   * Intake review step: lay the three languages of name/description side by
+   * side (primary language first) so names and proper nouns can be compared.
+   */
+  compareTranslations?: boolean;
   showParentEvent?: boolean;
   showIsActive?: boolean;
   /** Show the source/provenance URL input (edit pages only; hidden on create). */
@@ -98,6 +103,7 @@ export default function AdminEventForm({
   locale,
   fieldLabels,
   nameDescriptionLangs = ["ja", "zh", "en"],
+  compareTranslations = false,
   showParentEvent = true,
   showIsActive = true,
   showSourceUrl = false,
@@ -155,6 +161,24 @@ export default function AdminEventForm({
   };
   const primaryLang = form.primary_language;
   const singleLang = nameDescriptionLangs.length === 1;
+  const compare = compareTranslations && !singleLang;
+  // Compare view: the primary (source) language leads, the AI translations follow.
+  const compareLangs = compare
+    ? [...nameDescriptionLangs].sort(
+        (a, b) => Number(b === primaryLang) - Number(a === primaryLang),
+      )
+    : nameDescriptionLangs;
+  const compareBadge = (lang: Locale) => (
+    <span
+      className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+        lang === primaryLang
+          ? "bg-green-600/10 text-green-700 dark:text-green-300"
+          : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+      }`}
+    >
+      {lang === primaryLang ? labels?.compareOriginal : labels?.compareTranslated}
+    </span>
+  );
   return (
     <div className="space-y-8">
       {/* ===== Section 1: Basic info ===== */}
@@ -196,8 +220,54 @@ export default function AdminEventForm({
           ))}
         </div>
 
+        {/* Review step: three languages side by side */}
+        {compare && (
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            <div>
+              <div className="text-sm font-semibold text-fg-strong">{labels?.compareTitle}</div>
+              <p className="mt-1 text-xs text-fg-muted">{labels?.compareHint}</p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {compareLangs.map((lang) => (
+                <div key={lang}>
+                  <label className="mb-1 block text-xs text-fg-muted">
+                    {nameLabel(lang)}
+                    {mark(lang === primaryLang)}
+                    {compareBadge(lang)}
+                  </label>
+                  <textarea
+                    rows={3}
+                    lang={lang === "zh" ? "zh-Hant" : lang}
+                    value={String(form[`name_${lang}` as keyof FormState] ?? "")}
+                    onChange={(e) => updateField(`name_${lang}`, e.target.value.replace(/[\r\n]+/g, " "))}
+                    className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm bg-paper resize-y focus:outline-none focus:ring-2 focus:ring-green-400"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {compareLangs.map((lang) => (
+                <div key={lang}>
+                  <label className="mb-1 block text-xs text-fg-muted">
+                    {descLabel(lang)}
+                    {mark(lang === primaryLang && descriptionRequired)}
+                    {compareBadge(lang)}
+                  </label>
+                  <textarea
+                    rows={10}
+                    lang={lang === "zh" ? "zh-Hant" : lang}
+                    value={String(form[`description_${lang}` as keyof FormState] ?? "")}
+                    onChange={(e) => updateField(`description_${lang}`, e.target.value)}
+                    className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm bg-paper resize-y focus:outline-none focus:ring-2 focus:ring-green-400"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Multilingual names */}
-        {nameDescriptionLangs.map((lang) => (
+        {!compare && nameDescriptionLangs.map((lang) => (
           <div key={lang}>
             <label className="block text-xs text-fg-muted mb-1">
               {singleLang ? label("fieldEventName", `name${cap(lang)}`) : nameLabel(lang)}
@@ -213,7 +283,7 @@ export default function AdminEventForm({
         ))}
 
         {/* Multilingual descriptions */}
-        {nameDescriptionLangs.map((lang) => (
+        {!compare && nameDescriptionLangs.map((lang) => (
           <div key={lang} className="">
             <label className="block text-xs text-fg-muted mb-1">
               {singleLang ? label("fieldEventDesc", `desc${cap(lang)}`) : descLabel(lang)}
