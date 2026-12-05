@@ -37,6 +37,9 @@ JAPAN_TAG = '<a href="/2027/program/index.html?q12=%E6%97%A5%E6%9C%AC">日本</a
 def test_extract_codes_reads_paths_not_markup():
     assert extract_codes(LISTING) == ["fr21", "sc05"]
     assert extract_codes("<a href='/2027/program/index.html?type=fringe'>x</a>") == []
+    relative = '<a href="sc05/index.html">a</a><a href="./fr12/">b</a><a href="../program/di03/index.html?x=1">c</a>'
+    assert extract_codes(relative) == ["sc05", "fr12", "di03"]
+    assert extract_codes('<img src="/2027/documents/m_program/content/sc05_7_0.jpg">') == []
 
 
 def test_weekday_picks_the_year():

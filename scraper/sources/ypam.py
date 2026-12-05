@@ -66,8 +66,13 @@ _HEADERS = {
     "Accept-Language": "ja,en;q=0.9",
 }
 
-# Programme code as it appears in a path: program/sc05/ , program/fr12/index.html
-_CODE_RE = re.compile(r"program/([a-z]{1,4}\d{1,3})(?=[/\"'?#\s]|$)", re.IGNORECASE)
+# Programme code as a path segment in any attribute value, absolute or relative
+# to the listing: /2027/program/sc05/index.html , ./fr12/ , sc05/index.html
+_CODE_RE = re.compile(
+    r"""(?:["'(=/])(?:\.{1,2}/)*([a-z]{2,4}\d{2,3})/(?:index\.html)?(?=["'?#)\s]|$)""",
+    re.IGNORECASE,
+)
+_HREF_RE = re.compile(r"""(?:href|onclick|data-[a-z-]+)\s*=\s*["']([^"']{1,160})["']""", re.IGNORECASE)
 
 # "2.12 Fri", "2.12 Fri 19:00", "11.28 Sat" — month.day followed by an English weekday
 _DATE_RE = re.compile(
@@ -104,6 +109,19 @@ def extract_codes(html: str) -> list[str]:
     seen: dict[str, None] = {}
     for match in _CODE_RE.finditer(html):
         seen.setdefault(match.group(1).lower(), None)
+    return list(seen)
+
+
+def sample_link_targets(html: str, limit: int = 12) -> list[str]:
+    """A few distinct link targets from the page, for the log when no code is found."""
+    seen: dict[str, None] = {}
+    for match in _HREF_RE.finditer(html):
+        target = match.group(1)
+        if "type=" in target or "q1" in target or target.startswith(("#", "mailto:")):
+            continue
+        seen.setdefault(target, None)
+        if len(seen) >= limit:
+            break
     return list(seen)
 
 
@@ -232,7 +250,9 @@ class YpamScraper(BaseScraper):
         codes = extract_codes(listing_html)
         if not codes:
             logger.warning(
-                "YpamScraper: listing for edition %d has no programme codes (markup changed?)", edition
+                "YpamScraper: listing for edition %d has no programme codes (markup changed?); "
+                "%d bytes, sample link targets: %s",
+                edition, len(listing_html), sample_link_targets(listing_html),
             )
             return []
         if len(codes) > _MAX_PROGRAMMES:
