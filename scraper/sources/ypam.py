@@ -96,6 +96,10 @@ _TYPE_LABELS = {
 }
 
 
+# Code prefixes seen on the 2027 edition (dry-run 2026-12-05); other types fall back to "YPAM".
+_CODE_PREFIX_TYPES = {"sc": "showcase", "fr": "fringe"}
+
+
 def listing_url(edition: int) -> str:
     return f"{BASE_URL}/{edition}/program/index.html?q12={quote(_TAIWAN_TAG)}"
 
@@ -288,7 +292,8 @@ class YpamScraper(BaseScraper):
                 continue
 
             start = prog["start_date"]
-            type_label = _TYPE_LABELS.get(prog["programme_type"], "YPAM")
+            programme_type = prog["programme_type"] or _CODE_PREFIX_TYPES.get(code[:2], "")
+            type_label = _TYPE_LABELS.get(programme_type, "YPAM")
             raw_title = f"{type_label}{edition}：{prog['title']}"
             when = start.strftime("%Y年%m月%d日")
             if end_date.date() != start.date():

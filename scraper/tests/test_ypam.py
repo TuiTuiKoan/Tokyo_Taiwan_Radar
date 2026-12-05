@@ -98,6 +98,19 @@ def test_scrape_builds_events_for_taiwan_programmes_only(monkeypatch):
     assert ev.category == ["performing_arts"]
 
 
+def test_type_label_falls_back_to_the_code_prefix(monkeypatch):
+    html = detail("作品", TAIWAN_TAG, "2.8 Mon 19:00").replace(
+        '<a href="/2027/program/index.html?type=showcase">YPAMショーケース</a>', ""
+    )
+    pages = {
+        ypam.listing_url(2027): '<a href="fr28/index.html">x</a><a href="zz99/index.html">y</a>',
+        ypam.programme_url(2027, "fr28"): html,
+        ypam.programme_url(2027, "zz99"): html,
+    }
+    events = _scraper(monkeypatch, pages, date(2026, 12, 5)).scrape()
+    assert [e.raw_title for e in events] == ["YPAMフリンジ2027：作品", "YPAM2027：作品"]
+
+
 def test_falls_back_to_this_years_edition(monkeypatch):
     pages = {
         ypam.listing_url(2025): LISTING.replace("/2027/", "/2025/"),
