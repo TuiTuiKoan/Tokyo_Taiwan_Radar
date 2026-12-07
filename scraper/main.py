@@ -69,6 +69,7 @@ from sources.oaff import OaffScraper
 from sources.jposa_ja import JposaJaScraper
 from sources.taipei_fukuoka import TaipeiFukuokaScraper
 from sources.yebizo import YebizoScraper
+from sources.ypam import YpamScraper
 from sources.cineswitch_ginza import CineswitchGinzaScraper
 from sources.human_trust_cinema import HumanTrustCinemaScraper
 from sources.faam_fukuoka import FaamFukuokaScraper
@@ -214,6 +215,7 @@ SCRAPERS = [
     TaiwanbunkasaiScraper(),
     TaipeiFukuokaScraper(),
     YebizoScraper(),
+    YpamScraper(),
     CineswitchGinzaScraper(),
     HumanTrustCinemaScraper(),
     FaamFukuokaScraper(),
@@ -330,6 +332,8 @@ WEEKLY_SOURCES: frozenset[str] = frozenset({
     "human_trust_cinema", "cineswitch_ginza", "cine_gallery",
     # Low-frequency venues / feeds (0 events in 180d; selectors confirmed OK)
     "morc_asagaya", "tokyo_city_i", "jposa_ja",
+    # Annual platform (one edition a year, programme published ~3 months ahead)
+    "ypam",
 })
 
 
