@@ -863,6 +863,92 @@ def _build_movie_extend_row(event: Event, existing_state: dict) -> dict | None:
     return row
 
 
+def _select_organizer_fills(
+    events: list[Event],
+    existing_ids: dict[tuple[str, str], str],
+    null_organizer_keys: set[tuple[str, str]],
+    skip_keys: set[tuple[str, str]],
+    locked_event_ids: set[str],
+) -> dict[str, str]:
+    """Pick existing rows whose empty organizer the scraper can now fill.
+
+    An existing row is otherwise skipped by upsert_events, so an organizer the
+    scraper missed on the first run (e.g. before an extractor fix) would stay
+    NULL forever. This fills only that one column:
+      - the DB value is NULL or '' and the scraped value is non-empty;
+      - the row is not deactivated and not already force-rescraped this run
+        (skip_keys);
+      - there is no field_corrections row for 'organizer' (locked_event_ids),
+        so a human correction always wins.
+    Human-reviewed rows are included: filling an empty fact does not overwrite
+    anything a reviewer set.
+
+    Returns {event_id: organizer}.
+    """
+    fills: dict[str, str] = {}
+    for e in events:
+        key = (e.source_name, e.source_id)
+        name = (e.organizer or "").strip()
+        if not name or key in skip_keys or key not in null_organizer_keys:
+            continue
+        event_id = existing_ids.get(key)
+        if event_id and event_id not in locked_event_ids:
+            fills[event_id] = name
+    return fills
+
+
+def _fill_empty_organizers(
+    client: Client,
+    events: list[Event],
+    existing_ids: dict[tuple[str, str], str],
+    null_organizer_keys: set[tuple[str, str]],
+    skip_keys: set[tuple[str, str]],
+    reviewed_keys: set[tuple[str, str]],
+) -> int:
+    """Write scraped organizers into existing rows whose organizer is empty.
+
+    Non-reviewed rows also get annotation_status='pending' so the annotator
+    fills organizer_zh/en/type; reviewed rows keep their status. Failures are
+    logged and never block the main upsert. Returns the number of rows filled.
+    """
+    candidates = _select_organizer_fills(events, existing_ids, null_organizer_keys, skip_keys, set())
+    if not candidates:
+        return 0
+    try:
+        fc_res = (
+            client.table("field_corrections")
+            .select("event_id")
+            .eq("field_name", "organizer")
+            .in_("event_id", list(candidates))
+            .execute()
+        )
+        locked = {fc["event_id"] for fc in (fc_res.data or [])}
+    except Exception as exc:
+        logger.warning("organizer fill skipped (field_corrections lookup failed): %s", exc)
+        return 0
+    fills = _select_organizer_fills(events, existing_ids, null_organizer_keys, skip_keys, locked)
+    reviewed_ids = {existing_ids[k] for k in reviewed_keys if k in existing_ids}
+    filled = 0
+    for event_id, name in fills.items():
+        payload: dict[str, Any] = {"organizer": name}
+        if event_id not in reviewed_ids:
+            payload["annotation_status"] = "pending"
+        try:
+            res = (
+                client.table("events")
+                .update(payload)
+                .eq("id", event_id)
+                .or_("organizer.is.null,organizer.eq.")
+                .execute()
+            )
+            filled += len(res.data or [])
+        except Exception as exc:
+            logger.warning("organizer fill failed for %s: %s", event_id, exc)
+    if filled:
+        logger.info("Filled empty organizer on %d existing event(s).", filled)
+    return filled
+
+
 def upsert_events(events: list[Event], force_keys: set[tuple[str, str]] | None = None) -> list[str]:
     """
     Insert or update events in the database.
@@ -873,7 +959,9 @@ def upsert_events(events: list[Event], force_keys: set[tuple[str, str]] | None =
       2. Already in DB + force_rescrape=true in DB (or key in force_keys arg) →
          full overwrite of all fields; annotation_status reset to 'pending';
          force_rescrape reset to false.
-      3. Already in DB, not forced → skip entirely (idempotent scraper).
+      3. Already in DB, not forced → skip (idempotent scraper), except that an
+         empty organizer is filled from the scraped value (see
+         _select_organizer_fills). Human-reviewed rows get this fill too.
       4. New event (not yet in DB) → insert normally.
 
     force_keys: optional set of (source_name, source_id) tuples that the caller
@@ -929,6 +1017,8 @@ def upsert_events(events: list[Event], force_keys: set[tuple[str, str]] | None =
     # the current start_date/end_date/raw_description/business_hours to compute
     # MIN(start)/MAX(end) and detect description changes.
     existing_movie_state: dict[tuple[str, str], dict] = {}
+    existing_ids: dict[tuple[str, str], str] = {}
+    null_organizer_keys: set[tuple[str, str]] = set()
 
     source_names = list({e.source_name for e in events})
     try:
@@ -937,7 +1027,7 @@ def upsert_events(events: list[Event], force_keys: set[tuple[str, str]] | None =
                 client.table("events")
                 .select(
                     "source_name,source_id,is_active,annotation_status,force_rescrape,"
-                    "category,start_date,end_date,raw_description,business_hours"
+                    "category,start_date,end_date,raw_description,business_hours,id,organizer"
                 )
                 .eq("source_name", sn)
                 .execute()
@@ -945,6 +1035,10 @@ def upsert_events(events: list[Event], force_keys: set[tuple[str, str]] | None =
             for row in (resp.data or []):
                 key = (row["source_name"], row["source_id"])
                 existing_keys.add(key)
+                if row.get("id"):
+                    existing_ids[key] = row["id"]
+                if not (row.get("organizer") or "").strip():
+                    null_organizer_keys.add(key)
                 if not row.get("is_active"):
                     blocked_keys.add(key)
                 if row.get("annotation_status") == "reviewed":
@@ -1023,6 +1117,15 @@ def upsert_events(events: list[Event], force_keys: set[tuple[str, str]] | None =
         logger.info("Movie-extending %d event(s) (preserve start, extend end).", len(extend_rows))
     if new_rows:
         logger.info("Inserting %d new event(s).", len(new_rows))
+
+    _fill_empty_organizers(
+        client,
+        events,
+        existing_ids,
+        null_organizer_keys,
+        blocked_keys | {k for k in all_force_keys if k not in reviewed_keys},
+        reviewed_keys,
+    )
 
     all_rows = new_rows + force_rows
     if not all_rows and not extend_rows:
