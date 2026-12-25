@@ -24,30 +24,67 @@ logger = logging.getLogger(__name__)
 # (/group/123). Numeric IDs only, so nav links like /group/browse are skipped.
 _GROUP_HREF_RE = re.compile(r"(?:peatix\.com)?/group/\d+")
 
+# Organizers with a custom channel link to their subdomain instead of
+# /group/<id> (e.g. https://bigromanticent.peatix.com, https://ftip1993.peatix.com).
+# Peatix's own subdomains (www, help, us-help-organizer, …) are not organizers.
+_ORGANIZER_SUBDOMAIN_RE = re.compile(r"^https?://([a-z0-9-]+)\.peatix\.com/?$", re.I)
+_NON_ORGANIZER_SUBDOMAINS = frozenset({"www", "help", "about", "blog", "section", "cdn", "api"})
+
+# Event-page organizer card rendered by the Vue frontend (2026-11 layout). Until
+# the event API answers, the link holds skeleton <span class="skb"> placeholders.
+_ORGANIZER_CARD_SELECTOR = ".organizer-card__name-link"
+
+
+def is_organizer_href(href: str | None) -> bool:
+    """True for a Peatix organizer link: /group/<numeric id> or an organizer subdomain."""
+    href = (href or "").strip()
+    if _GROUP_HREF_RE.search(href):
+        return True
+    m = _ORGANIZER_SUBDOMAIN_RE.match(href)
+    if not m:
+        return False
+    sub = m.group(1).lower()
+    return sub not in _NON_ORGANIZER_SUBDOMAINS and "help" not in sub
+
+
+def clean_organizer_name(text: str | None) -> str:
+    """Collapse whitespace; reject empty or page-level text blobs (>100 chars)."""
+    name = re.sub(r"\s+", " ", text or "").strip()
+    return name if len(name) <= 100 else ""
+
 
 def extract_organizer_from_page(page) -> str:
-    """Organizer (Peatix group) name from a rendered event page, or ''.
+    """Organizer name from a rendered event page, or ''.
 
     Shared by the scraper and backfill_peatix_organizer.py so both read the
     page the same way.
+
+    1. The organizer card (2026-11 layout). It is filled in after the event
+       API answers, so wait briefly for the skeleton placeholders to go.
+    2. Any organizer link: /group/<numeric id> or an organizer subdomain.
+       Nav links such as /group/browse are skipped.
+    3. The legacy .group-name class. A broad [class*='organizer'] match is
+       not used: in the current layout it hits containers such as
+       .follow-organizer-container whose text ("Stay informed") is not a name.
     """
-    for _el in page.query_selector_all("a[href*='/group/']"):
-        _href = _el.get_attribute("href") or ""
-        if _GROUP_HREF_RE.search(_href):
-            _txt = (_el.inner_text() or "").strip()
-            # Collapse whitespace/newlines so multi-line elements show correctly
-            _txt = re.sub(r"\s+", " ", _txt)
-            # Guard: a real organizer name is short; skip if the element
-            # returns a large page-level text blob (e.g. >100 chars).
-            if _txt and len(_txt) <= 100:
-                return _txt
-    _fallback = (
-        _safe_text(page, ".group-name")
-        or _safe_text(page, "[class*='organizer']")
-        or ""
-    )
-    # Apply same length guard to fallback path
-    return _fallback if len(_fallback) <= 100 else ""
+    try:
+        page.wait_for_function(
+            "(sel) => { const e = document.querySelector(sel);"
+            " return !!e && !e.querySelector('.skb') && e.innerText.trim().length > 0; }",
+            arg=_ORGANIZER_CARD_SELECTOR,
+            timeout=8000,
+        )
+    except PWTimeout:
+        pass
+    name = clean_organizer_name(_safe_text(page, _ORGANIZER_CARD_SELECTOR))
+    if name:
+        return name
+    for _el in page.query_selector_all("a[href]"):
+        if is_organizer_href(_el.get_attribute("href")):
+            name = clean_organizer_name(_el.inner_text())
+            if name:
+                return name
+    return clean_organizer_name(_safe_text(page, ".group-name"))
 
 
 def format_organizer_line(organizer_name: str, description: str | None) -> str:
@@ -730,10 +767,9 @@ class PeatixScraper(BaseScraper):
             return None
 
         # Blocklist: skip events from organizers known to run social-mixer events.
-        # Use query_selector_all + numeric group ID check to avoid matching nav links
-        # (e.g. /group/browse, /group/top) whose inner_text may include extra UI text
-        # like "Translate this page" that pollutes the organizer name.
         organizer_name = extract_organizer_from_page(page)
+        if not organizer_name:
+            logger.warning("Peatix: organizer not found: %s", url)
         if organizer_name and any(pat in organizer_name for pat in BLOCKED_ORGANIZER_PATTERNS):
             logger.info("Peatix: blocked organizer '%s', skipping: %s", organizer_name[:40], name_ja[:60])
             return None
