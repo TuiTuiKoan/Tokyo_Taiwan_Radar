@@ -1,0 +1,58 @@
+name: Homepage Check
+
+# Tells the owner when a public homepage lists 0 events. See scraper/homepage_check.py.
+# Hourly is free here (public repository) and matches the homepage cache lifetime.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  # Read-only check against the live site, so a change to this check is proven
+  # before it is merged. This job gets no secrets and cannot write.
+  pull_request:
+    paths:
+      - "scraper/homepage_check.py"
+      - ".github/workflows/homepage-check.yml"
+
+permissions: {}
+
+concurrency:
+  group: homepage-check-${{ github.event.pull_request.number || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 scraper/homepage_check.py --dry-run
+
+  check:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # opens and closes the alert issue
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install requests for the LINE helper
+        run: pip install "$(grep '^requests' scraper/requirements.txt)"
+      - name: Check the homepages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LINE_CHANNEL_TOKEN: ${{ secrets.LINE_CHANNEL_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+        run: python scraper/homepage_check.py
