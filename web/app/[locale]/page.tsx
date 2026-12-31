@@ -1,6 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
 import { getTranslations } from "next-intl/server";
-import { type Locale, type Event, getEventName } from "@/lib/types";
+import { type Locale, getEventName } from "@/lib/types";
 import FilterBar from "@/components/FilterBar";
 import ListScrollManager from "@/components/ListScrollManager";
 import EventListClient from "@/components/EventListClient";
@@ -14,10 +13,7 @@ import AnnouncementCard from "@/components/AnnouncementCard";
 import { Suspense } from "react";
 import AccountPortalButton from "@/components/AccountPortalButton";
 import { serializeJsonLd } from "@/lib/security/jsonLd";
-
-// ISR: revalidate every 10 minutes. All filter logic runs client-side so
-// every URL (with or without query params) shares the same cached payload.
-export const revalidate = 600;
+import { getHomeData } from "@/lib/homeEvents.server";
 
 // Attribution required: "Powered by Yahoo! JAPAN" footer when map is visible
 // See: https://developer.yahoo.co.jp/webapi/map/openlocalplatform/v1/geocoder.html
@@ -38,60 +34,20 @@ interface PageProps {
 
 export default async function HomePage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-  // searchParams is awaited but not consumed server-side — filter state
-  // is read from `useSearchParams()` inside <EventListClient> / <FilterBar>.
+  // Reading searchParams makes this route dynamic, so a route-level
+  // `revalidate` would do nothing here; getHomeData() caches the data instead.
+  // Filtering itself still runs client-side in <EventListClient> / <FilterBar>.
   const sp = await searchParams;
   const tAnn = await getTranslations("announcements");
   const tHome = await getTranslations("home");
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
-
-  // -- Fetch all active events with the minimum field set the list view
-  // needs. No filters applied here; <EventListClient> handles them.
-  const { data: rawEvents, error } = await supabase
-    .from("events")
-    .select(
-      "id, source_name, name_ja, name_zh, name_en, organizer, location_name, location_address, location_prefectures, category, start_date, end_date, is_paid, image_url, parent_event_id, work_id, created_at, event_form",
-    )
-    .eq("is_active", true)
-    .in("annotation_status", ["annotated", "reviewed"])
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Error fetching events:", error);
-  }
-
-  const events = (rawEvents ?? []) as unknown as Event[];
-
-  // Build parent event name map for child events (only need names).
-  const parentIds = [
-    ...new Set(events.map((e) => e.parent_event_id).filter(Boolean)),
-  ] as string[];
-  const parentMap: Record<string, Event> = {};
-  if (parentIds.length > 0) {
-    const { data: parents } = await supabase
-      .from("events")
-      .select("id, name_ja, name_zh, name_en")
-      .in("id", parentIds);
-    if (parents) {
-      for (const p of parents) {
-        parentMap[p.id] = p as unknown as Event;
-      }
-    }
-  }
-
-  // Latest published announcements strip (unrelated to event filters).
-  const now = new Date().toISOString();
-  const { data: featuredAnnouncements } = await supabase
-    .from("announcements")
-    .select("*")
-    .not("published_at", "is", null)
-    .lte("published_at", now)
-    .order("published_at", { ascending: false })
-    .limit(6);
+  // Cached per dataset in lib/homeEvents.server.ts, not per URL. Ended events
+  // are only loaded for the "all" / "past" time modes.
+  const {
+    events,
+    parentMap,
+    announcements: featuredAnnouncements,
+  } = await getHomeData(sp.timeMode);
 
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://tokyotaiwanradar.com";
 
@@ -174,7 +130,7 @@ export default async function HomePage({ params, searchParams }: PageProps) {
       </section>
 
       {/* Featured announcements strip */}
-      {featuredAnnouncements && featuredAnnouncements.length > 0 && (
+      {featuredAnnouncements.length > 0 && (
         <section className="mt-6 mb-8 space-y-3">
           <div className="flex items-baseline gap-3">
             <h2 className="font-display font-bold text-[#3A261F] dark:text-fg text-xl">
