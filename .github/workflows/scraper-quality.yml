@@ -11,7 +11,10 @@ name: Scraper Quality Report
 
 on:
   schedule:
-    - cron: '0 0 * * 0'  # Sunday 09:00 JST
+    # Off-peak, off-the-hour (#792): 00:00 UTC Sunday ran ~4.7h late and was
+    # skipped entirely on 2026-12-13. Sun 05:23 JST still lands on the same JST
+    # date the coverage report uses, ahead of the 10:37 JST monitor.
+    - cron: '23 20 * * 6'  # Sunday 05:23 JST
   workflow_dispatch:
     inputs:
       no_post:

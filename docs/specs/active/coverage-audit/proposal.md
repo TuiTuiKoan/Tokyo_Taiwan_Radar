@@ -112,7 +112,7 @@ issues: ["#701", "#702"]
 - 漏抓探測**只做 prtimes**。google_news_rss 只做 DB 端的亂抓計數（PM3）：A3 已決定 google 不加查詢詞，探測回答不了可執行的問題，又要解碼、二次查 DB，還得補 Yahoo／stale 判斷。
 - 延後到四週盤點（M6）：google 探測與解碼、城市名等探測詞、`secondary_source_urls` 比對、門檻警示。
 
-**位置**：在 `scraper-quality.yml` 加兩個 job。兩個都加 `if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'`，並在 job 層明列權限（宣告後會覆蓋頂層權限，m1）。排程沿用該檔的週日 09:00 JST。
+**位置**：在 `scraper-quality.yml` 加兩個 job。兩個都加 `if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'`，並在 job 層明列權限（宣告後會覆蓋頂層權限，m1）。排程沿用該檔的週日 09:00 JST（2026-12-14 起改為週日 05:23 JST 的離峰時段，見 #792）。
 
 **信任邊界：先查 DB，再碰外部內容**（PB1）
 

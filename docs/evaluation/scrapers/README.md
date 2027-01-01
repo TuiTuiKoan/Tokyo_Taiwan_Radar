@@ -1,6 +1,6 @@
 # Scraper 品質週報
 
-`scraper/eval_scraper_quality.py` 每週日 09:00 JST 由 `.github/workflows/scraper-quality.yml` 產生（#354）。報表放在 workflow 的 summary 與 artifact（`scraper/reports/` 不進 git）；第一份基準與重大變動才另存到本目錄。
+`scraper/eval_scraper_quality.py` 每週日 05:23 JST 由 `.github/workflows/scraper-quality.yml` 產生（#354）。報表放在 workflow 的 summary 與 artifact（`scraper/reports/` 不進 git）；第一份基準與重大變動才另存到本目錄。
 
 ## 五個區塊
 
