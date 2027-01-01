@@ -433,20 +433,20 @@ def _build_sub_localized_location(
     loc_ctx = {} if distinct_loc else parent_loc
     hours_ctx = {} if (distinct_loc or sub.get("business_hours")) else parent_loc
 
-    def _clean(val: Any) -> str | None:
+    def _clean(val: Any, limit: int = MAX_VENUE_FIELD_CHARS) -> str | None:
         s = val if isinstance(val, str) and val.strip() else None
         if s:
             s = s.lstrip("：；:; \u3000")
-        return _cap_venue_field(s) or None
+        return _cap_venue_field(s, limit) or None
 
     def _plain(val: Any) -> str | None:
         return val if isinstance(val, str) and val.strip() else None
 
     return {k: v for k, v in {
         "location_name_zh": _to_trad(_clean(sub.get("location_name_zh"))) or loc_ctx.get("location_name_zh"),
-        "location_name_en": _clean(sub.get("location_name_en")) or loc_ctx.get("location_name_en"),
+        "location_name_en": _clean(sub.get("location_name_en"), MAX_VENUE_FIELD_CHARS_EN) or loc_ctx.get("location_name_en"),
         "location_address_zh": _to_trad(_clean(sub.get("location_address_zh"))) or loc_ctx.get("location_address_zh"),
-        "location_address_en": _clean(sub.get("location_address_en")) or loc_ctx.get("location_address_en"),
+        "location_address_en": _clean(sub.get("location_address_en"), MAX_VENUE_FIELD_CHARS_EN) or loc_ctx.get("location_address_en"),
         "business_hours_zh": _plain(sub.get("business_hours_zh")) or hours_ctx.get("business_hours_zh"),
         "business_hours_en": _plain(sub.get("business_hours_en")) or hours_ctx.get("business_hours_en"),
     }.items() if v is not None}
@@ -793,6 +793,10 @@ _VENUE_LABEL_RE = re.compile(r'(?<![（(])(?:会場|場所)[：:]\s*(.+)')
 # A venue or address longer than this is a captured paragraph, not a place:
 # google_news_rss rows held up to 3,345 chars of programme text (#773).
 MAX_VENUE_FIELD_CHARS = 100
+# English venue names and addresses run longer than Japanese ones; a real
+# address reached 107 chars ("1-1-43 Abenosuji, … Abeno Harukas Kintetsu
+# Main Store"), so English fields get a wider limit.
+MAX_VENUE_FIELD_CHARS_EN = 200
 
 # Where a venue line ends. News articles put several fields on one line
 # ("会場：X 主催：Y 時間：Z"), so the line end is not a boundary. Stop at the
@@ -809,15 +813,20 @@ _VENUE_STOP_RE = re.compile(
 )
 
 
-def _cap_venue_field(value: str | None) -> str | None:
+def _cap_venue_field(value: str | None, limit: int = MAX_VENUE_FIELD_CHARS) -> str | None:
     """None when a venue/address value is too long to be a place."""
-    if value and len(value) > MAX_VENUE_FIELD_CHARS:
+    if value and len(value) > limit:
         logger.warning(
             "venue field dropped: %d chars > %d (%r…)",
-            len(value), MAX_VENUE_FIELD_CHARS, value[:40],
+            len(value), limit, value[:40],
         )
         return None
     return value
+
+
+def venue_field_limit(field: str) -> int:
+    """Length limit for a venue/address column, by its language suffix."""
+    return MAX_VENUE_FIELD_CHARS_EN if field.endswith("_en") else MAX_VENUE_FIELD_CHARS
 
 
 _PREF_ADDR_INLINE_RE = re.compile(
